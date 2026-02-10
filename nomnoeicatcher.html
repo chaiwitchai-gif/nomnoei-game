@@ -1,0 +1,405 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Nomnoei Catcher - ตะกร้าล่าวิปครีม</title>
+    <link href="https://fonts.googleapis.com/css2?family=Kanit:wght@300;500;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --primary-green: #1b5e20;
+            --light-green: #4caf50;
+            --cream: #fff9c4;
+            --gold: #ffc107;
+            --orange: #ff6f00;
+        }
+
+        body {
+            font-family: 'Kanit', sans-serif;
+            background-color: var(--primary-green);
+            margin: 0;
+            overflow: hidden;
+            touch-action: none;
+            color: white;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            height: 100vh;
+        }
+
+        /* --- Background Animation (ฟองนมลอย) --- */
+        .bg-bubbles {
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+            z-index: -1;
+            overflow: hidden;
+            background: linear-gradient(to bottom, #2e7d32, #1b5e20);
+        }
+        .bg-bubbles li {
+            position: absolute;
+            display: block;
+            list-style: none;
+            width: 20px; height: 20px;
+            background: rgba(255, 255, 255, 0.15);
+            bottom: -150px;
+            border-radius: 50%;
+            animation: animateBubble 25s linear infinite;
+        }
+        .bg-bubbles li:nth-child(1) { left: 25%; width: 80px; height: 80px; animation-delay: 0s; }
+        .bg-bubbles li:nth-child(2) { left: 10%; width: 20px; height: 20px; animation-delay: 2s; animation-duration: 12s; }
+        .bg-bubbles li:nth-child(3) { left: 70%; width: 20px; height: 20px; animation-delay: 4s; }
+        .bg-bubbles li:nth-child(4) { left: 40%; width: 60px; height: 60px; animation-delay: 0s; animation-duration: 18s; }
+        .bg-bubbles li:nth-child(5) { left: 65%; width: 20px; height: 20px; animation-delay: 0s; }
+        @keyframes animateBubble {
+            0% { transform: translateY(0) rotate(0deg); opacity: 1; }
+            100% { transform: translateY(-1000px) rotate(720deg); opacity: 0; }
+        }
+
+        /* --- Game Container --- */
+        #game-container {
+            position: relative;
+            width: 100%;
+            max-width: 450px; /* กว้างขึ้นนิดนึง */
+            height: 100%;
+            overflow: hidden;
+            box-shadow: 0 0 50px rgba(0,0,0,0.5);
+            border-left: 1px solid rgba(255,255,255,0.1);
+            border-right: 1px solid rgba(255,255,255,0.1);
+            background: rgba(255, 255, 255, 0.02); /* กระจกบางๆ */
+        }
+
+        /* --- UI Elements --- */
+        h1 {
+            position: absolute;
+            top: 15px;
+            width: 100%;
+            text-align: center;
+            margin: 0;
+            font-size: 28px;
+            font-weight: 700;
+            color: var(--cream);
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.3);
+            z-index: 10;
+            pointer-events: none;
+        }
+
+        /* กล่องคะแนนแบบ Glassmorphism */
+        .score-box {
+            position: absolute;
+            top: 70px;
+            right: 20px;
+            text-align: right;
+            z-index: 10;
+            background: rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+            padding: 10px 20px;
+            border-radius: 15px;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            pointer-events: none;
+        }
+        
+        #score-board { font-size: 32px; font-weight: 700; color: #fff; line-height: 1; }
+        #high-score-board { font-size: 14px; color: var(--cream); opacity: 0.8; margin-top: 5px; }
+
+        /* --- Game Objects --- */
+        #player {
+            position: absolute;
+            bottom: 30px;
+            left: 50%;
+            transform: translateX(-50%);
+            font-size: 70px;
+            z-index: 20;
+            cursor: grab;
+            transition: left 0.05s ease-out; /* เคลื่อนที่นุ่มนวล */
+            filter: drop-shadow(0 5px 5px rgba(0,0,0,0.3)); /* เงาตะกร้า */
+        }
+
+        .item {
+            position: absolute;
+            font-size: 45px;
+            top: -60px;
+            z-index: 15;
+            filter: drop-shadow(0 3px 3px rgba(0,0,0,0.2));
+            /* อนิเมชั่นหมุนเล็กน้อยตอนตก */
+            animation: spinItem 3s linear infinite;
+        }
+        @keyframes spinItem { 
+            0% { transform: rotate(-10deg); } 
+            50% { transform: rotate(10deg); } 
+            100% { transform: rotate(-10deg); } 
+        }
+
+        /* --- Overlays (Start/End Screen) --- */
+        .overlay {
+            position: absolute;
+            top: 0; left: 0;
+            width: 100%; height: 100%;
+            background: rgba(27, 94, 32, 0.85); /* สีเขียวเข้มโปร่งแสง */
+            backdrop-filter: blur(8px);
+            -webkit-backdrop-filter: blur(8px);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            z-index: 50;
+            text-align: center;
+            transition: opacity 0.3s;
+        }
+
+        /* ปุ่ม Modern */
+        .btn {
+            background: linear-gradient(to bottom, var(--cream), var(--gold));
+            color: var(--primary-green);
+            border: none;
+            padding: 18px 50px;
+            font-size: 26px;
+            font-weight: 700;
+            border-radius: 50px;
+            cursor: pointer;
+            margin-top: 30px;
+            font-family: 'Kanit', sans-serif;
+            box-shadow: 0 8px 15px rgba(0,0,0,0.2), inset 0 -3px 0 rgba(0,0,0,0.1);
+            transition: all 0.1s;
+        }
+        .btn:active { 
+            transform: translateY(4px); 
+            box-shadow: 0 2px 5px rgba(0,0,0,0.2), inset 0 -1px 0 rgba(0,0,0,0.1); 
+        }
+
+        .hidden { opacity: 0; pointer-events: none; }
+
+        /* Typography หน้าจบเกม */
+        .lose-icon { font-size: 80px; margin-bottom: 10px; filter: drop-shadow(0 0 10px var(--orange)); }
+        .lose-text { color: #ff8a80; font-size: 36px; font-weight: bold; margin-bottom: 5px; text-shadow: 2px 2px 0 rgba(0,0,0,0.3); }
+        .score-label { font-size: 18px; color: var(--cream); }
+        .score-text { font-size: 60px; font-weight: 700; color: #fff; margin: 0; line-height: 1; text-shadow: 3px 3px 0 var(--primary-green); }
+        .desc { font-size: 18px; color: #e0e0e0; max-width: 85%; margin: 10px auto; line-height: 1.6; font-weight: 300; }
+        .new-record { 
+            background: var(--gold); color: var(--primary-green);
+            padding: 5px 15px; border-radius: 20px;
+            font-weight: bold; font-size: 16px; margin-top: 10px; 
+            box-shadow: 0 3px 10px rgba(255, 193, 7, 0.5);
+            animation: pulse 1.5s infinite; 
+        }
+        @keyframes pulse { 0% { transform: scale(1); } 50% { transform: scale(1.1); } 100% { transform: scale(1); } }
+
+    </style>
+</head>
+<body>
+
+    <ul class="bg-bubbles">
+        <li></li><li></li><li></li><li></li><li></li>
+    </ul>
+
+    <div id="game-container">
+        <h1>✨ ตะกร้าล่าวิปครีม ✨</h1>
+        
+        <div class="score-box">
+            <div id="score-board">0</div>
+            <div id="high-score-board">สูงสุด: 0</div>
+        </div>
+        
+        <div id="player">🧺</div>
+
+        <div id="start-screen" class="overlay">
+            <div style="font-size: 90px; margin-bottom: 20px; filter: drop-shadow(0 5px 10px rgba(0,0,0,0.3));">🧺</div>
+            <div style="font-size: 32px; font-weight: bold; color: #fff;">พร้อมลุยไหม?</div>
+            <p class="desc">
+                ใช้นิ้วเลื่อนตะกร้า รับของอร่อย!<br>
+                <span style="color:var(--cream);">🥛🍞🧀🥐 = ได้แต้ม</span><br>
+                <span style="color:#ff8a80;">💣🧱💩 = จบเกม!</span><br>
+                ยิ่งเล่นนาน ยิ่งเร็วขึ้นนะ!
+            </p>
+            <button class="btn" onclick="startGame()">เริ่มเกมเลย!</button>
+        </div>
+
+        <div id="game-over-screen" class="overlay hidden">
+            <div class="lose-icon">💥</div>
+            <div class="lose-text">เกมโอเวอร์!</div>
+            
+            <div class="score-label">คะแนนรอบนี้</div>
+            <div id="final-score" class="score-text">0</div>
+            <div id="new-record-msg" class="new-record hidden">🏆 สถิติใหม่! สุดยอด!</div>
+
+            <button class="btn" onclick="resetGame()">เล่นใหม่อีกรอบ</button>
+        </div>
+    </div>
+
+    <script>
+        const player = document.getElementById('player');
+        const container = document.getElementById('game-container');
+        const scoreBoard = document.getElementById('score-board');
+        const highScoreBoard = document.getElementById('high-score-board');
+        const gameOverScreen = document.getElementById('game-over-screen');
+        const startScreen = document.getElementById('start-screen');
+        const finalScoreDisplay = document.getElementById('final-score');
+        const newRecordMsg = document.getElementById('new-record-msg');
+
+        let score = 0;
+        let highScore = localStorage.getItem('nomnoei_highscore_v2') || 0; // เปลี่ยน key เล็กน้อยกันซ้ำ
+        let gameActive = false;
+        let dropInterval;
+        let difficultyInterval;
+        let speedMultiplier = 1;
+        let playerPosition = 50;
+
+        highScoreBoard.innerText = `สูงสุด: ${highScore}`;
+
+        // ของที่จะตกลงมา
+        const itemsList = [
+            { icon: '🥛', score: 1, type: 'good' },
+            { icon: '🍞', score: 1, type: 'good' },
+            { icon: '🧀', score: 2, type: 'good' },
+            { icon: '🥐', score: 3, type: 'good' },
+            { icon: '💣', score: 0, type: 'bad' },
+            { icon: '🧱', score: 0, type: 'bad' },
+            { icon: '💩', score: 0, type: 'bad' }
+        ];
+
+        // --- ระบบควบคุม (ปรับปรุงให้ลื่นขึ้น) ---
+        function updatePlayerPosition(clientX) {
+            const rect = container.getBoundingClientRect();
+            let xPos = clientX - rect.left;
+            
+            // คำนวณเป็น % เพื่อความลื่นไหล
+            let percentage = (xPos / rect.width) * 100;
+            
+            // จำกัดขอบเขต (Buffer 8%)
+            if (percentage < 8) percentage = 8;
+            if (percentage > 92) percentage = 92;
+
+            playerPosition = percentage;
+            player.style.left = `${playerPosition}%`;
+        }
+
+        container.addEventListener('touchmove', (e) => {
+            if (!gameActive) return;
+            e.preventDefault(); // กันสั่น
+            updatePlayerPosition(e.touches[0].clientX);
+        }, { passive: false });
+
+        container.addEventListener('mousemove', (e) => {
+            if (!gameActive) return;
+            updatePlayerPosition(e.clientX);
+        });
+
+        // --- ระบบเกม ---
+        function startGame() {
+            startScreen.classList.add('hidden');
+            gameOverScreen.classList.add('hidden');
+            newRecordMsg.classList.add('hidden');
+            
+            gameActive = true;
+            score = 0;
+            speedMultiplier = 1;
+            scoreBoard.innerText = score;
+            player.innerText = "🧺";
+            
+            // Reset ตัวละครไปตรงกลาง
+            playerPosition = 50;
+            player.style.left = `50%`;
+
+            dropInterval = setInterval(spawnItem, 800); 
+            
+            // เพิ่มความยากทุก 8 วินาที (เร็วขึ้น)
+            difficultyInterval = setInterval(() => {
+                speedMultiplier += 0.12;
+            }, 8000);
+        }
+
+        function spawnItem() {
+            if (!gameActive) return;
+
+            const itemData = itemsList[Math.floor(Math.random() * itemsList.length)];
+            const el = document.createElement('div');
+            el.classList.add('item');
+            el.innerText = itemData.icon;
+            el.dataset.type = itemData.type;
+            el.dataset.score = itemData.score;
+
+            const randomX = Math.random() * 84 + 8; // สุ่มตำแหน่ง 8% - 92%
+            el.style.left = `${randomX}%`;
+            el.style.top = '-70px';
+
+            container.appendChild(el);
+
+            let itemY = -70;
+            const speed = (3.5 + Math.random() * 3.5) * speedMultiplier; 
+
+            function fall() {
+                if (!gameActive) { el.remove(); return; }
+
+                itemY += speed;
+                el.style.top = `${itemY}px`;
+
+                const pRect = player.getBoundingClientRect();
+                const iRect = el.getBoundingClientRect();
+
+                // เช็คการชน (Hitbox แม่นยำขึ้นนิดหน่อย)
+                if (
+                    iRect.bottom >= pRect.top + 30 &&
+                    iRect.right >= pRect.left + 15 &&
+                    iRect.left <= pRect.right - 15 &&
+                    itemY < container.offsetHeight - 40
+                ) {
+                    collectItem(el, itemData);
+                    return;
+                }
+
+                if (itemY > container.offsetHeight) {
+                    el.remove();
+                } else {
+                    requestAnimationFrame(fall);
+                }
+            }
+            requestAnimationFrame(fall);
+        }
+
+        function collectItem(el, data) {
+            el.remove();
+
+            if (data.type === 'bad') {
+                player.innerText = "💥";
+                if (navigator.vibrate) navigator.vibrate(200);
+                endGame();
+            } else {
+                score += data.score;
+                scoreBoard.innerText = score;
+                
+                // เอฟเฟกต์เด้งดึ๋ง
+                player.style.transition = "none";
+                player.style.transform = "translateX(-50%) scale(1.2) translateY(-5px)";
+                setTimeout(() => {
+                    player.style.transition = "left 0.05s ease-out";
+                    player.style.transform = "translateX(-50%) scale(1) translateY(0)";
+                }, 100);
+                
+                if (navigator.vibrate) navigator.vibrate(30);
+            }
+        }
+
+        function endGame() {
+            gameActive = false;
+            clearInterval(dropInterval);
+            clearInterval(difficultyInterval);
+            
+            document.querySelectorAll('.item').forEach(e => e.remove());
+
+            if (score > highScore) {
+                highScore = score;
+                localStorage.setItem('nomnoei_highscore_v2', highScore);
+                newRecordMsg.classList.remove('hidden');
+                highScoreBoard.innerText = `สูงสุด: ${highScore}`;
+            }
+
+            finalScoreDisplay.innerText = score;
+            gameOverScreen.classList.remove('hidden');
+        }
+
+        function resetGame() {
+            startGame();
+        }
+    </script>
+</body>
+</html>

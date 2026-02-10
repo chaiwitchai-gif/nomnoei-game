@@ -1,0 +1,354 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Nomnoei Run - วัวน้อยนักวิ่ง</title>
+    <link href="https://fonts.googleapis.com/css2?family=Kanit:wght@400;800&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --sky-color: #81d4fa;
+            --ground-color: #5d4037;
+            --grass-color: #4caf50;
+        }
+
+        body {
+            margin: 0;
+            padding: 0;
+            overflow: hidden;
+            background-color: var(--sky-color);
+            font-family: 'Kanit', sans-serif;
+            touch-action: none; /* ห้ามซูม/เลื่อน */
+            user-select: none;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+        }
+
+        #game-container {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            max-width: 800px;
+            overflow: hidden;
+            background: linear-gradient(to bottom, #4fc3f7, #e1f5fe);
+            cursor: pointer; /* ให้รู้ว่ากดได้ */
+        }
+
+        /* พื้นดิน */
+        .ground {
+            position: absolute;
+            bottom: 0;
+            width: 200%;
+            height: 60px;
+            background: var(--ground-color);
+            border-top: 10px solid var(--grass-color);
+            animation: moveGround 2s linear infinite;
+        }
+        
+        @keyframes moveGround {
+            0% { transform: translateX(0); }
+            100% { transform: translateX(-50%); }
+        }
+
+        /* คะแนน */
+        #score-board {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            font-size: 40px;
+            font-weight: 800;
+            color: #fff;
+            text-shadow: 2px 2px 0 #000;
+            z-index: 10;
+        }
+
+        /* --- แก้ไข: แยกกล่องตัวละคร กับ รูปภาพ --- */
+        #player {
+            position: absolute;
+            bottom: 60px;
+            left: 50px;
+            width: 60px;
+            height: 60px;
+            z-index: 5;
+            /* ไม่ใส่อนิเมชั่นตรงนี้ เพื่อกันตีกัน */
+        }
+
+        .cow-sprite {
+            width: 100%;
+            height: 100%;
+            font-size: 50px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            
+            /* หันหน้าวัวกลับด้าน (Mirror) */
+            transform: scaleX(-1);
+            
+            /* อนิเมชั่นวิ่งดุ๊กดิ๊ก */
+            animation: run 0.3s infinite alternate;
+        }
+
+        @keyframes run {
+            0% { transform: scaleX(-1) translateY(0); }
+            100% { transform: scaleX(-1) translateY(-5px); }
+        }
+
+        /* เอฟเฟกต์กระโดด (ขยับที่กล่องแม่ #player) */
+        .jump-anim {
+            animation: jumpKeyframe 0.6s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        @keyframes jumpKeyframe {
+            0% { bottom: 60px; }
+            40% { bottom: 200px; } /* โดดสูงขึ้น */
+            55% { bottom: 200px; } /* ลอยค้างนิดนึง */
+            100% { bottom: 60px; }
+        }
+
+        /* สิ่งกีดขวาง */
+        .obstacle {
+            position: absolute;
+            bottom: 60px;
+            font-size: 40px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 4;
+            width: 40px; height: 40px;
+        }
+
+        /* ก้อนเมฆ */
+        .cloud {
+            position: absolute;
+            color: rgba(255,255,255,0.8);
+            animation: moveCloud linear infinite;
+        }
+        @keyframes moveCloud { from { left: 100%; } to { left: -150px; } }
+
+        /* UI เริ่มเกม/จบเกม */
+        .overlay {
+            position: absolute;
+            top: 0; left: 0;
+            width: 100%; height: 100%;
+            background: rgba(0,0,0,0.7);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            z-index: 50;
+            text-align: center;
+            color: white;
+        }
+
+        .btn {
+            background: #ffca28;
+            color: #3e2723;
+            border: none;
+            padding: 15px 50px;
+            font-size: 24px;
+            font-weight: bold;
+            border-radius: 50px;
+            cursor: pointer;
+            box-shadow: 0 5px 0 #ff6f00;
+            margin-top: 20px;
+            font-family: 'Kanit', sans-serif;
+        }
+        .btn:active { transform: translateY(4px); box-shadow: none; }
+        .hidden { display: none !important; }
+
+    </style>
+</head>
+<body>
+
+    <div id="game-container">
+        <div class="cloud" style="top: 20%; font-size: 60px; animation-duration: 8s;">☁️</div>
+        <div class="cloud" style="top: 10%; font-size: 40px; animation-duration: 12s; animation-delay: 2s;">☁️</div>
+
+        <div id="score-board">0</div>
+        
+        <div id="player">
+            <div class="cow-sprite">🐄</div>
+        </div>
+        
+        <div class="ground" id="ground"></div>
+
+        <div id="start-screen" class="overlay">
+            <div style="font-size: 80px; margin-bottom: 20px;">🐄💨</div>
+            <h1>Nomnoei Run</h1>
+            <p>แตะหน้าจอเพื่อกระโดด<br>หลบลังนมและก้อนหิน!</p>
+            <button class="btn" onclick="startGame(event)">วิ่งเลย!</button>
+        </div>
+
+        <div id="game-over-screen" class="overlay hidden">
+            <div style="font-size: 60px;">💥</div>
+            <h1>ชนซะแล้ว!</h1>
+            <p style="font-size: 20px;">ระยะทาง: <span id="final-score" style="color:#ffca28; font-weight:bold;">0</span> เมตร</p>
+            <div id="new-record-msg" style="color: #ffca28; display: none; font-weight: bold;">🏆 สถิติใหม่!</div>
+            <button class="btn" onclick="startGame(event)">วิ่งใหม่</button>
+        </div>
+    </div>
+
+    <script>
+        const player = document.getElementById('player');
+        const container = document.getElementById('game-container');
+        const ground = document.getElementById('ground');
+        const scoreBoard = document.getElementById('score-board');
+        
+        let isJumping = false;
+        let gameRunning = false;
+        let score = 0;
+        let highScore = localStorage.getItem('nomnoei_run_highscore') || 0;
+        let obstacleTimer;
+        let scoreTimer;
+        let gameSpeed = 6;
+        let animationFrameId; // เอาไว้หยุด Loop
+
+        function startGame(e) {
+            if(e) e.stopPropagation(); // กันปุ่มกดซ้อนทับ
+            
+            document.getElementById('start-screen').classList.add('hidden');
+            document.getElementById('game-over-screen').classList.add('hidden');
+            document.getElementById('new-record-msg').style.display = 'none';
+            
+            score = 0;
+            scoreBoard.innerText = score;
+            gameRunning = true;
+            gameSpeed = 6;
+            
+            // ลบสิ่งกีดขวางเก่าให้หมด
+            document.querySelectorAll('.obstacle').forEach(e => e.remove());
+            
+            ground.style.animationPlayState = 'running';
+
+            // เริ่ม Loop เกม
+            clearInterval(scoreTimer);
+            scoreTimer = setInterval(() => {
+                if(gameRunning) {
+                    score++;
+                    scoreBoard.innerText = score;
+                    if(score % 100 === 0) gameSpeed += 0.5;
+                }
+            }, 100);
+
+            // เริ่มปล่อยของ
+            clearTimeout(obstacleTimer);
+            spawnObstacleLoop();
+            
+            // เริ่มเช็คชน
+            cancelAnimationFrame(animationFrameId);
+            checkCollisionLoop();
+        }
+
+        function jump(e) {
+            // ป้องกัน Default (เช่นการซูม หรือ Scroll) เฉพาะตอนแตะ
+            if (e && e.type === 'touchstart') e.preventDefault();
+            
+            if (!gameRunning || isJumping) return;
+            
+            isJumping = true;
+            player.classList.add('jump-anim');
+            
+            if (navigator.vibrate) navigator.vibrate(20);
+
+            // เมื่อโดดเสร็จ เอา class ออก
+            setTimeout(() => {
+                player.classList.remove('jump-anim');
+                isJumping = false;
+            }, 600);
+        }
+
+        function spawnObstacleLoop() {
+            if (!gameRunning) return;
+            const randomTime = Math.random() * 1500 + 1000;
+            
+            obstacleTimer = setTimeout(() => {
+                if (!gameRunning) return;
+                createObstacle();
+                spawnObstacleLoop(); 
+            }, randomTime);
+        }
+
+        function createObstacle() {
+            const obstacle = document.createElement('div');
+            obstacle.classList.add('obstacle');
+            const types = ['🥛', '📦', '🌵', '🪨'];
+            obstacle.innerText = types[Math.floor(Math.random() * types.length)];
+            obstacle.style.left = '100%';
+            container.appendChild(obstacle);
+
+            let obstaclePos = 100;
+            
+            function move() {
+                if (!gameRunning) {
+                    if(obstacle.parentNode) obstacle.remove();
+                    return;
+                }
+                obstaclePos -= (gameSpeed * 0.12); // ปรับสเกลความเร็ว
+                obstacle.style.left = obstaclePos + '%';
+
+                if (obstaclePos < -10) {
+                    if(obstacle.parentNode) obstacle.remove();
+                } else {
+                    requestAnimationFrame(move);
+                }
+            }
+            requestAnimationFrame(move);
+        }
+
+        function checkCollisionLoop() {
+            if (!gameRunning) return;
+
+            const playerRect = player.getBoundingClientRect();
+            const obstacles = document.querySelectorAll('.obstacle');
+            
+            obstacles.forEach(obs => {
+                const obsRect = obs.getBoundingClientRect();
+                
+                // เช็คการชน (ลดขนาด Hitbox ลงนิดหน่อย ให้ผู้เล่นได้เปรียบ)
+                if (
+                    playerRect.right - 20 > obsRect.left + 10 &&
+                    playerRect.left + 20 < obsRect.right - 10 &&
+                    playerRect.bottom > obsRect.top + 15 
+                ) {
+                    gameOver();
+                }
+            });
+
+            animationFrameId = requestAnimationFrame(checkCollisionLoop);
+        }
+
+        function gameOver() {
+            gameRunning = false;
+            clearInterval(scoreTimer);
+            clearTimeout(obstacleTimer);
+            cancelAnimationFrame(animationFrameId);
+            ground.style.animationPlayState = 'paused';
+            
+            if (navigator.vibrate) navigator.vibrate(200);
+
+            if (score > highScore) {
+                highScore = score;
+                localStorage.setItem('nomnoei_run_highscore', highScore);
+                document.getElementById('new-record-msg').style.display = 'block';
+            }
+
+            document.getElementById('final-score').innerText = score;
+            document.getElementById('game-over-screen').classList.remove('hidden');
+        }
+
+        // ระบบควบคุม (รองรับทั้งมือถือและคอม)
+        const hitArea = document.getElementById('game-container');
+        
+        // ใช้ touchstart และ preventDefault เพื่อความไวสูงสุดบนมือถือ
+        hitArea.addEventListener('touchstart', jump, { passive: false });
+        hitArea.addEventListener('mousedown', jump);
+        
+        document.body.addEventListener('keydown', (e) => {
+            if (e.code === 'Space' || e.code === 'ArrowUp') jump(e);
+        });
+
+    </script>
+</body>
+</html>

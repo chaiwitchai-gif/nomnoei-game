@@ -1,0 +1,354 @@
+!DOCTYPE html
+html lang=th
+head
+    meta charset=UTF-8
+    meta name=viewport content=width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no
+    titleNomnoei Smash - ตีปังปิ้งวัดความไวtitle
+    link href=httpsfonts.googleapis.comcss2family=Kanitwght@400;800&display=swap rel=stylesheet
+    style
+        root {
+            --bg-color #1b5e20;
+            --hole-color #3e2723;
+            --accent-color #fbc02d;
+            --text-color #fff9c4;
+        }
+
+        body {
+            font-family 'Kanit', sans-serif;
+            background-color var(--bg-color);
+            margin 0;
+            overflow hidden;
+            touch-action none;  ห้ามซูม 
+            user-select none;
+            display flex;
+            flex-direction column;
+            align-items center;
+            height 100vh;
+            color white;
+        }
+
+         พื้นหลังลายตาราง 
+        .bg-pattern {
+            position absolute;
+            top 0; left 0; width 100%; height 100%;
+            background-image radial-gradient(#2e7d32 15%, transparent 16%), radial-gradient(#2e7d32 15%, transparent 16%);
+            background-size 20px 20px;
+            background-position 0 0, 10px 10px;
+            opacity 0.3;
+            z-index -1;
+        }
+
+        h1 {
+            margin 15px 0 5px 0;
+            font-size 28px;
+            color var(--text-color);
+            text-shadow 2px 2px 0 #000;
+            text-align center;
+        }
+
+         แถบข้อมูล (คะแนนเวลา) 
+        .info-bar {
+            display flex;
+            justify-content space-between;
+            width 90%;
+            max-width 400px;
+            margin-bottom 20px;
+            background rgba(0,0,0,0.3);
+            padding 10px 20px;
+            border-radius 50px;
+            box-sizing border-box;
+            border 2px solid rgba(255,255,255,0.1);
+        }
+
+        .info-box { text-align center; }
+        .label { font-size 14px; color #a5d6a7; }
+        .value { font-size 28px; font-weight 800; }
+        
+         กระดานเกม (หลุม) 
+        .game-board {
+            display grid;
+            grid-template-columns repeat(3, 1fr);
+            gap 15px;
+            width 90%;
+            max-width 350px;
+            padding 20px;
+            background rgba(255,255,255,0.1);
+            border-radius 20px;
+            box-shadow 0 10px 30px rgba(0,0,0,0.3);
+        }
+
+        .hole {
+            position relative;
+            width 100%;
+            padding-top 100%;  สี่เหลี่ยมจัตุรัส 
+            background radial-gradient(circle, #5d4037 40%, #3e2723 100%);
+            border-radius 50%;
+            box-shadow inset 0 5px 10px rgba(0,0,0,0.5), 0 2px 0 rgba(255,255,255,0.1);
+            overflow hidden;
+            cursor pointer;
+        }
+
+         ตัวที่โผล่ขึ้นมา 
+        .mole {
+            position absolute;
+            top 100%;  ซ่อนอยู่ข้างล่าง 
+            left 0;
+            width 100%;
+            height 100%;
+            display flex;
+            justify-content center;
+            align-items center;
+            font-size 60px;
+            transition top 0.1s;
+            pointer-events none;  กดที่หลุม ไม่ใช่กดที่ตัว (แก้บั๊กกดไม่ติด) 
+        }
+
+        .hole.up .mole { top 10%; pointer-events auto; }  โผล่ขึ้นมา 
+
+         เอฟเฟกต์ตอนตีโดน 
+        .hit-effect {
+            position absolute;
+            top 50%; left 50%;
+            transform translate(-50%, -50%);
+            font-size 40px;
+            font-weight bold;
+            color #ffeb3b;
+            text-shadow 0 0 10px red;
+            pointer-events none;
+            animation floatUp 0.5s forwards;
+            z-index 10;
+        }
+        @keyframes floatUp { 0% { opacity 1; top 50%; } 100% { opacity 0; top 20%; } }
+
+         หน้าจอเริ่ม  จบ 
+        .overlay {
+            position absolute;
+            top 0; left 0;
+            width 100%; height 100%;
+            background rgba(27, 94, 32, 0.95);
+            display flex;
+            flex-direction column;
+            align-items center;
+            justify-content center;
+            z-index 50;
+            text-align center;
+        }
+
+        .btn {
+            background linear-gradient(to bottom, #fff9c4, #fbc02d);
+            color #e65100;
+            border none;
+            padding 15px 50px;
+            font-size 24px;
+            font-weight 800;
+            border-radius 50px;
+            cursor pointer;
+            box-shadow 0 5px 0 #bf360c;
+            margin-top 20px;
+        }
+        .btnactive { transform translateY(4px); box-shadow none; }
+        .hidden { display none !important; }
+
+        .challenge-text { 
+            color #ffeb3b; 
+            font-size 18px; 
+            margin-top 10px; 
+            background rgba(0,0,0,0.3); 
+            padding 5px 15px; 
+            border-radius 10px;
+        }
+
+    style
+head
+body
+
+    div class=bg-patterndiv
+
+    h1Nomnoei Smash!h1
+    
+    div class=info-bar
+        div class=info-box
+            div class=labelคะแนนdiv
+            div class=value id=score0div
+        div
+        div class=info-box
+            div class=labelเวลาdiv
+            div class=value id=time30div
+        div
+    div
+
+    div class=game-board
+        div class=hole onclick=bonk(this)div class=moledivdiv
+        div class=hole onclick=bonk(this)div class=moledivdiv
+        div class=hole onclick=bonk(this)div class=moledivdiv
+        div class=hole onclick=bonk(this)div class=moledivdiv
+        div class=hole onclick=bonk(this)div class=moledivdiv
+        div class=hole onclick=bonk(this)div class=moledivdiv
+        div class=hole onclick=bonk(this)div class=moledivdiv
+        div class=hole onclick=bonk(this)div class=moledivdiv
+        div class=hole onclick=bonk(this)div class=moledivdiv
+    div
+
+    div id=start-screen class=overlay
+        div style=font-size 80px; margin-bottom 20px;🔨🍞div
+        h1พร้อมจะทุบยังh1
+        p style=font-size 18px; color #e0e0e0; margin-bottom 5px;
+            ตีขนมปัง 🍞 = 10 คะแนนbr
+            ตีแก้วนม 🥛 = 20 คะแนนbr
+            span style=color#ff5252;ห้ามตีระเบิด 💣 = -50 คะแนน!span
+        p
+        div class=challenge-text🏆 เป้าหมาย 500 คะแนนdiv
+        button class=btn onclick=startGame()เริ่มเลย!button
+    div
+
+    div id=game-over-screen class=overlay hidden
+        div style=font-size 60px;🏁div
+        h1หมดเวลา!h1
+        p style=font-size 20px;คะแนนของคุณp
+        div id=final-score style=font-size 60px; font-weight 800; color #fff;0div
+        
+        div id=success-msg class=hidden style=margin-top 10px;
+            div style=font-size 40px;🎉div
+            div style=color #ffeb3b; font-weight bold; font-size 22px;สุดยอด! ผ่านเกณฑ์แล้วdiv
+            div style=color #fff;แคปจอนี้ไปรับรางวัลได้เลยdiv
+        div
+
+        div id=fail-msg class=hidden style=margin-top 10px;
+            div style=color #e0e0e0;ยังไม่ถึง 500 แต้ม ลองใหม่นะdiv
+        div
+
+        button class=btn onclick=startGame()ขอแก้มือbutton
+    div
+
+    script
+        const holes = document.querySelectorAll('.hole');
+        const scoreBoard = document.getElementById('score');
+        const timeBoard = document.getElementById('time');
+        const moles = document.querySelectorAll('.mole');
+        
+        let lastHole;
+        let timeUp = false;
+        let score = 0;
+        let countdown;
+        let timeRemaining = 30;
+
+         ตั้งค่าเป้าหมายคะแนน
+        const TARGET_SCORE = 500;
+
+        function randomTime(min, max) {
+            return Math.round(Math.random()  (max - min) + min);
+        }
+
+        function randomHole(holes) {
+            const idx = Math.floor(Math.random()  holes.length);
+            const hole = holes[idx];
+            if (hole === lastHole) {
+                return randomHole(holes);
+            }
+            lastHole = hole;
+            return hole;
+        }
+
+         สุ่มของที่จะโผล่ (โอกาส ปัง 70%, นม 20%, ระเบิด 10%)
+        function randomItem() {
+            const r = Math.random();
+            if (r  0.9) return { type 'bomb', icon '💣', score -50 };
+            if (r  0.7) return { type 'milk', icon '🥛', score 20 };
+            return { type 'bread', icon '🍞', score 10 };
+        }
+
+        function peep() {
+            const time = randomTime(400, 900);  ความเร็วในการโผล่
+            const hole = randomHole(holes);
+            const mole = hole.querySelector('.mole');
+            const item = randomItem();
+
+             ตั้งค่าไอเทม
+            mole.innerText = item.icon;
+            mole.dataset.score = item.score;
+            mole.dataset.type = item.type;
+            
+            hole.classList.add('up');
+
+            setTimeout(() = {
+                hole.classList.remove('up');
+                if (!timeUp) peep();
+            }, time);
+        }
+
+        function startGame() {
+            scoreBoard.textContent = 0;
+            timeBoard.textContent = 30;
+            timeRemaining = 30;
+            score = 0;
+            timeUp = false;
+            
+            document.getElementById('start-screen').classList.add('hidden');
+            document.getElementById('game-over-screen').classList.add('hidden');
+            
+            peep();  เริ่มสุ่มตัวตุ่น
+            
+             จับเวลาถอยหลัง
+            countdown = setInterval(() = {
+                timeRemaining--;
+                timeBoard.textContent = timeRemaining;
+                
+                 เตือนช่วง 5 วิสุดท้าย (ตัวแดง)
+                if(timeRemaining = 5) timeBoard.style.color = #ff5252;
+                else timeBoard.style.color = #fff;
+
+                if (timeRemaining = 0) {
+                    clearInterval(countdown);
+                    timeUp = true;
+                    gameOver();
+                }
+            }, 1000);
+        }
+
+        function bonk(hole) {
+            if (!hole.classList.contains('up')) return;  ถ้าไม่โผล่ ตีไม่ได้
+            
+            const mole = hole.querySelector('.mole');
+            const points = parseInt(mole.dataset.score);
+            const type = mole.dataset.type;
+
+            score += points;
+            scoreBoard.textContent = score;
+            
+             เอฟเฟกต์ตีโดน
+            hole.classList.remove('up');  หดลงทันที
+            showHitEffect(hole, points);
+            
+            if (navigator.vibrate) {
+                if(type === 'bomb') navigator.vibrate(200);  สั่นแรงถ้าโดนระเบิด
+                else navigator.vibrate(50);
+            }
+        }
+
+        function showHitEffect(hole, points) {
+            const effect = document.createElement('div');
+            effect.className = 'hit-effect';
+            effect.innerText = points  0  `+${points}`  points;
+            if (points  0) effect.style.color = 'red';
+            hole.appendChild(effect);
+            setTimeout(() = effect.remove(), 500);
+        }
+
+        function gameOver() {
+            document.getElementById('final-score').innerText = score;
+            const screen = document.getElementById('game-over-screen');
+            screen.classList.remove('hidden');
+
+             เช็คว่าผ่านเกณฑ์ไหม
+            if (score = TARGET_SCORE) {
+                document.getElementById('success-msg').classList.remove('hidden');
+                document.getElementById('fail-msg').classList.add('hidden');
+            } else {
+                document.getElementById('success-msg').classList.add('hidden');
+                document.getElementById('fail-msg').classList.remove('hidden');
+            }
+        }
+
+    script
+body
+html

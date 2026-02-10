@@ -1,0 +1,563 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Nomnoei Stove Defender</title>
+    <link href="https://fonts.googleapis.com/css2?family=Kanit:wght@400;800&display=swap" rel="stylesheet">
+    <style>
+        body {
+            margin: 0; padding: 0;
+            overflow: hidden;
+            background-color: #222;
+            font-family: 'Kanit', sans-serif;
+            touch-action: none; user-select: none;
+        }
+
+        #game-container {
+            position: relative;
+            width: 100vw; height: 100vh;
+            background: linear-gradient(to bottom, #0d47a1, #000);
+            overflow: hidden;
+        }
+
+        canvas { display: block; width: 100%; height: 100%; }
+
+        /* UI Overlay */
+        .overlay {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.9);
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+            z-index: 20; text-align: center; color: #fff;
+            padding: 10px; box-sizing: border-box;
+        }
+
+        .btn {
+            background: linear-gradient(to bottom, #ffca28, #ff6f00);
+            color: #fff; border: none; padding: 12px 40px;
+            font-size: 24px; font-weight: bold; border-radius: 50px;
+            cursor: pointer; margin-top: 15px;
+            font-family: 'Kanit', sans-serif;
+            box-shadow: 0 5px 0 #e65100; text-shadow: 1px 1px 0 rgba(0,0,0,0.3);
+        }
+        .btn:active { transform: translateY(4px); box-shadow: none; }
+
+        /* HUD */
+        #ui-layer {
+            position: absolute; top: 10px; left: 10px; right: 10px;
+            display: flex; justify-content: space-between; align-items: flex-start;
+            pointer-events: none; z-index: 10;
+            color: #fff; font-size: 20px; font-weight: bold;
+            text-shadow: 2px 2px 0 #000;
+        }
+        
+        .hearts { color: #ff5252; font-size: 24px; }
+        .level-badge { 
+            background: #ff6f00; padding: 2px 10px; border-radius: 10px; 
+            font-size: 14px; margin-top: 5px; display: inline-block;
+        }
+
+        .hidden { display: none !important; }
+        
+        /* Intro Box */
+        .intro-box {
+            background: #fff; color: #333;
+            padding: 20px; border-radius: 20px;
+            max-width: 400px; width: 90%;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+            border: 4px solid #ff6f00;
+            text-align: left;
+        }
+        .intro-title { 
+            font-size: 22px; font-weight: 800; color: #d84315; 
+            text-align: center; margin-bottom: 10px;
+        }
+        .guide-grid {
+            display: grid; grid-template-columns: 40px auto; 
+            gap: 8px; align-items: center; font-size: 15px; margin-bottom: 15px;
+        }
+        .guide-icon { font-size: 26px; text-align: center; }
+
+        /* Browser Warning (สำหรับ Line/FB) */
+        #browser-warning {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            background: #212121; z-index: 100;
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+            color: white; text-align: center; padding: 20px;
+        }
+        .arrow-up { font-size: 40px; animation: bounce 1s infinite; color: #ffca28; }
+        @keyframes bounce { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-10px); } }
+
+    </style>
+</head>
+<body>
+
+    <div id="game-container">
+        <canvas id="gameCanvas"></canvas>
+        
+        <div id="ui-layer">
+            <div>
+                <div>Score: <span id="score">0</span></div>
+                <div class="level-badge">LV <span id="level">1</span></div>
+            </div>
+            <div id="right-ui" style="text-align: right;">
+                <div id="lives" class="hearts">❤️❤️❤️</div>
+                <div id="buff-icon" style="margin-top:5px;"></div>
+            </div>
+        </div>
+
+        <div id="browser-warning" class="hidden">
+            <div class="arrow-up">☝️</div>
+            <h2 style="margin: 10px 0;">เพื่อความมันส์เต็มจอ!</h2>
+            <p>กรุณากดปุ่มเมนูมุมขวาบน<br>แล้วเลือก <strong>"Open in Browser"</strong><br>(เปิดในเบราว์เซอร์)</p>
+            <button class="btn" style="font-size: 16px; margin-top: 30px; background: #555;" onclick="closeWarning()">ลองเล่นในนี้ก็ได้ (อาจกระตุก)</button>
+        </div>
+
+        <div id="intro-screen" class="overlay hidden">
+            <div class="intro-box">
+                <div class="intro-title">🔥 ภารกิจป้องเตาถ่าน</div>
+                <div class="guide-grid">
+                    <div class="guide-icon">🪵</div><div><strong>เตาถ่าน:</strong> ลากนิ้วยิงลูกไฟ</div>
+                    <div class="guide-icon">🧊</div><div><strong>ศัตรู:</strong> ยิงให้แตก (ห้ามชนเตา)</div>
+                    <div class="guide-icon">🧈</div><div><strong>เนยถังทอง:</strong> ยิงกระจาย 3 ทาง</div>
+                    <div class="guide-icon">🥛</div><div><strong>นมสด:</strong> เกราะป้องกัน</div>
+                    <div class="guide-icon">🍞</div><div><strong>ขนมปัง:</strong> ระเบิดล้างจอ</div>
+                </div>
+                <div style="text-align:center; font-size:13px; color:#666; margin-bottom:10px;">
+                    *ทุก 150 คะแนน ศัตรูจะโหดขึ้น!*
+                </div>
+                <div style="text-align:center;">
+                    <button class="btn" id="startBtn">เริ่มยิง!</button>
+                </div>
+            </div>
+        </div>
+
+        <div id="game-over-screen" class="overlay hidden">
+            <div style="font-size: 70px;">🥶</div>
+            <h1 style="color: #4fc3f7; margin-bottom: 5px;">ไฟดับหมดแล้ว!</h1>
+            <p style="font-size: 20px;">คะแนน: <span id="final-score" style="color:#ffca28; font-weight:bold;">0</span></p>
+            <p style="font-size: 16px; color:#aaa;">(Level <span id="final-level">1</span>)</p>
+            <button class="btn" id="restartBtn">จุดไฟใหม่</button>
+        </div>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        const scoreEl = document.getElementById('score');
+        const levelEl = document.getElementById('level');
+        const livesEl = document.getElementById('lives');
+        const buffIconEl = document.getElementById('buff-icon');
+        const introScreen = document.getElementById('intro-screen');
+        const gameOverScreen = document.getElementById('game-over-screen');
+        const warningScreen = document.getElementById('browser-warning');
+        const startBtn = document.getElementById('startBtn');
+        const restartBtn = document.getElementById('restartBtn');
+
+        // --- 1. ตรวจจับ In-App Browser ---
+        const userAgent = navigator.userAgent || navigator.vendor || window.opera;
+        const isInApp = (userAgent.indexOf("FBAN") > -1) || (userAgent.indexOf("FBAV") > -1) || (userAgent.indexOf("Line") > -1);
+        
+        if (isInApp) {
+            warningScreen.classList.remove('hidden');
+        }
+
+        function closeWarning() {
+            warningScreen.classList.add('hidden');
+            resize();
+        }
+
+        function resize() {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+        }
+        window.addEventListener('resize', resize);
+        resize();
+
+        // --- Intro Logic ---
+        const hasSeenIntro = sessionStorage.getItem('nomnoei_stove_intro_v4');
+        if (!hasSeenIntro && !isInApp) { // ถ้าไม่ติดหน้าเตือน Browser ให้โชว์ Intro
+            introScreen.classList.remove('hidden');
+        } else if (!isInApp) {
+            startGame();
+        }
+
+        startBtn.addEventListener('click', () => {
+            sessionStorage.setItem('nomnoei_stove_intro_v4', 'true');
+            introScreen.classList.add('hidden');
+            startGame();
+        });
+
+        restartBtn.addEventListener('click', () => {
+            gameOverScreen.classList.add('hidden');
+            startGame();
+        });
+
+        // --- Game Variables ---
+        let gameRunning = false;
+        let score = 0;
+        let lives = 3;
+        let level = 1;
+        let frames = 0;
+        
+        // Difficulty Config
+        let spawnRateEnemy = 60; // เฟรม (ยิ่งน้อยยิ่งมาเร็ว)
+        let spawnRateBuff = 800;
+        let enemySpeedBase = 2;
+
+        const player = {
+            x: canvas.width / 2,
+            y: canvas.height - 110,
+            width: 70, height: 70,
+            shield: false
+        };
+
+        let bullets = [];
+        let enemies = [];
+        let buffs = [];
+        let particles = [];
+        let floatingTexts = [];
+
+        let currentBuff = null; 
+        let buffTimer = 0;
+
+        function movePlayer(e) {
+            if (!gameRunning) return;
+            e.preventDefault();
+            let clientX = e.type.includes('touch') ? e.touches[0].clientX : e.clientX;
+            player.x = clientX - player.width / 2;
+            if (player.x < 0) player.x = 0;
+            if (player.x > canvas.width - player.width) player.x = canvas.width - player.width;
+        }
+        window.addEventListener('touchmove', movePlayer, { passive: false });
+        window.addEventListener('mousemove', movePlayer);
+
+        function startGame() {
+            gameRunning = true;
+            score = 0;
+            lives = 3;
+            level = 1;
+            frames = 0;
+            
+            // Reset Difficulty
+            spawnRateEnemy = 60;
+            enemySpeedBase = 2;
+            spawnRateBuff = 800;
+
+            player.x = canvas.width / 2 - player.width / 2;
+            player.shield = false;
+            currentBuff = null;
+            
+            bullets = [];
+            enemies = [];
+            buffs = [];
+            particles = [];
+            floatingTexts = [];
+            
+            updateUI();
+            requestAnimationFrame(gameLoop);
+        }
+
+        function gameLoop() {
+            if (!gameRunning) return;
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            frames++;
+
+            // --- 2. ระบบ Level Up ---
+            // ทุกๆ 150 คะแนน เลเวลอัพ
+            let newLevel = Math.floor(score / 150) + 1;
+            if (newLevel > level) {
+                level = newLevel;
+                createFloatText("LEVEL UP!", canvas.width/2, canvas.height/2, '#00e676', 40);
+                // เพิ่มความยาก: ศัตรูมาเร็วขึ้น และถี่ขึ้น
+                spawnRateEnemy = Math.max(20, 60 - (level * 5)); 
+                enemySpeedBase = 2 + (level * 0.5);
+                // บัฟมาถี่ขึ้นนิดหน่อยเพื่อช่วยผู้เล่น
+                spawnRateBuff = Math.max(400, 800 - (level * 20));
+            }
+
+            drawPlayer();
+            if (frames % 12 === 0) shoot();
+
+            updateBullets();
+            // Spawn Enemy ตาม SpawnRate ที่คำนวณใหม่
+            if (frames % spawnRateEnemy === 0) spawnEnemy();
+            updateEnemies();
+
+            // Spawn Buff
+            if (frames % spawnRateBuff === 0) spawnBuff();
+            updateBuffs();
+            
+            updateParticles();
+            updateFloatingTexts();
+
+            if (currentBuff === 'spread') {
+                buffTimer--;
+                if (buffTimer <= 0) {
+                    currentBuff = null;
+                    updateUI();
+                }
+            }
+            requestAnimationFrame(gameLoop);
+        }
+
+        // ... (ส่วนวาดกราฟิกเหมือนเดิม) ...
+        function drawPlayer() {
+            ctx.fillStyle = '#d84315';
+            ctx.beginPath();
+            ctx.arc(player.x + player.width/2, player.y + player.height/2, player.width/2, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.strokeStyle = '#3e2723';
+            ctx.lineWidth = 3;
+            ctx.stroke();
+
+            ctx.fillStyle = '#212121';
+            ctx.beginPath();
+            ctx.arc(player.x + player.width/2, player.y + player.height/2, player.width/3, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.font = '35px Arial';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText('🔥', player.x + player.width/2, player.y + player.height/2 + 2);
+
+            if (player.shield) {
+                ctx.beginPath();
+                ctx.arc(player.x + player.width/2, player.y + player.height/2, 50, 0, Math.PI * 2);
+                ctx.fillStyle = 'rgba(255, 255, 255, 0.3)';
+                ctx.fill();
+                ctx.strokeStyle = '#fff';
+                ctx.lineWidth = 2;
+                ctx.stroke();
+            }
+        }
+
+        function shoot() {
+            if (currentBuff === 'spread') {
+                createBullet(0, -12, 1);
+                createBullet(-3, -10, 0.8);
+                createBullet(3, -10, 0.8);
+            } else {
+                createBullet(0, -12, 1);
+            }
+        }
+
+        function createBullet(vx, vy, scale) {
+            bullets.push({
+                x: player.x + player.width/2,
+                y: player.y,
+                vx: vx, vy: vy,
+                scale: scale
+            });
+        }
+
+        function updateBullets() {
+            for (let i = bullets.length - 1; i >= 0; i--) {
+                let b = bullets[i];
+                b.x += b.vx;
+                b.y += b.vy;
+                ctx.font = `${20 * b.scale}px Arial`;
+                ctx.fillText('🔥', b.x, b.y);
+                if (b.y < -20) bullets.splice(i, 1);
+            }
+        }
+
+        function spawnEnemy() {
+            const size = 40 + Math.random() * 20;
+            // สุ่มความเร็วโดยอิงจาก Base Speed ของเลเวล
+            let speed = enemySpeedBase + (Math.random() * 2);
+            enemies.push({
+                x: Math.random() * (canvas.width - size),
+                y: -50,
+                width: size, height: size,
+                speed: speed,
+                emoji: Math.random() > 0.5 ? '🧊' : '❄️'
+            });
+        }
+
+        function updateEnemies() {
+            for (let i = enemies.length - 1; i >= 0; i--) {
+                let e = enemies[i];
+                e.y += e.speed;
+
+                ctx.font = `${e.width}px Arial`;
+                ctx.fillText(e.emoji, e.x + e.width/2, e.y + e.height/2);
+
+                for (let j = bullets.length - 1; j >= 0; j--) {
+                    let b = bullets[j];
+                    let dist = Math.hypot(b.x - (e.x + e.width/2), b.y - (e.y + e.height/2));
+                    if (dist < e.width/2 + 10) {
+                        createParticles(e.x + e.width/2, e.y + e.height/2, '#b3e5fc');
+                        enemies.splice(i, 1);
+                        bullets.splice(j, 1);
+                        score += 10;
+                        updateUI();
+                        return;
+                    }
+                }
+
+                if (
+                    player.x < e.x + e.width &&
+                    player.x + player.width > e.x &&
+                    player.y < e.y + e.height &&
+                    player.y + player.height > e.y
+                ) {
+                    enemies.splice(i, 1);
+                    createParticles(player.x + player.width/2, player.y, '#fff');
+                    if (player.shield) {
+                        player.shield = false;
+                        createFloatText("เกราะแตก!", player.x, player.y, '#fff');
+                    } else {
+                        lives--;
+                        createFloatText("-1 ❤️", player.x, player.y, '#ff5252');
+                        if (lives <= 0) gameOver();
+                    }
+                    updateUI();
+                }
+
+                if (e.y > canvas.height) {
+                    enemies.splice(i, 1);
+                    score -= 10;
+                    if (score < 0) score = 0;
+                    createFloatText("-10", e.x, canvas.height - 50, '#ff5252');
+                    updateUI();
+                }
+            }
+        }
+
+        function spawnBuff() {
+            const types = [
+                { type: 'butter', emoji: '🧈' }, 
+                { type: 'milk', emoji: '🥛' },   
+                { type: 'bread', emoji: '🍞' }   
+            ];
+            const rand = types[Math.floor(Math.random() * types.length)];
+            buffs.push({
+                x: Math.random() * (canvas.width - 40),
+                y: -50,
+                width: 40, height: 40,
+                speed: 3,
+                ...rand
+            });
+        }
+
+        function updateBuffs() {
+            for (let i = buffs.length - 1; i >= 0; i--) {
+                let b = buffs[i];
+                b.y += b.speed;
+                ctx.font = '30px Arial';
+                ctx.fillText(b.emoji, b.x + 20, b.y + 20);
+                
+                ctx.beginPath();
+                ctx.arc(b.x + 20, b.y + 20, 25, 0, Math.PI * 2);
+                ctx.strokeStyle = 'gold';
+                ctx.lineWidth = 2;
+                ctx.stroke();
+
+                if (
+                    player.x < b.x + b.width &&
+                    player.x + player.width > b.x &&
+                    player.y < b.y + b.height &&
+                    player.y + player.height > b.y
+                ) {
+                    activateBuff(b.type);
+                    buffs.splice(i, 1);
+                }
+                if (b.y > canvas.height) buffs.splice(i, 1);
+            }
+        }
+
+        function activateBuff(type) {
+            if (type === 'butter') {
+                currentBuff = 'spread';
+                buffTimer = 600;
+                createFloatText("เนยถังทอง!", player.x, player.y - 50, '#ffd700');
+            } else if (type === 'milk') {
+                player.shield = true;
+                createFloatText("เกราะนมสด!", player.x, player.y - 50, '#fff');
+            } else if (type === 'bread') {
+                enemies = []; 
+                createParticles(canvas.width/2, canvas.height/2, '#ffcc80', 50);
+                createFloatText("ระเบิดขนมปัง!", canvas.width/2 - 60, canvas.height/2, '#ffcc80');
+            }
+            updateUI();
+        }
+
+        function createFloatText(text, x, y, color, size = 24) {
+            floatingTexts.push({ text: text, x: x, y: y, life: 50, color: color, size: size });
+        }
+
+        function updateFloatingTexts() {
+            for (let i = floatingTexts.length - 1; i >= 0; i--) {
+                let t = floatingTexts[i];
+                t.y -= 1;
+                t.life--;
+                
+                ctx.globalAlpha = Math.max(0, t.life / 50);
+                ctx.font = `bold ${t.size}px Kanit`;
+                ctx.textAlign = 'center';
+                
+                ctx.lineWidth = 3;
+                ctx.strokeStyle = '#000';
+                ctx.strokeText(t.text, t.x, t.y);
+                
+                ctx.fillStyle = t.color;
+                ctx.fillText(t.text, t.x, t.y);
+                
+                ctx.globalAlpha = 1.0;
+                if (t.life <= 0) floatingTexts.splice(i, 1);
+            }
+        }
+
+        function updateParticles() {
+            for (let i = particles.length - 1; i >= 0; i--) {
+                let p = particles[i];
+                p.x += p.vx;
+                p.y += p.vy;
+                p.life -= 0.05;
+                ctx.globalAlpha = Math.max(0, p.life);
+                ctx.fillStyle = p.color;
+                ctx.beginPath();
+                ctx.arc(p.x, p.y, 4, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.globalAlpha = 1.0;
+                if (p.life <= 0) particles.splice(i, 1);
+            }
+        }
+
+        function createParticles(x, y, color, count = 10) {
+            for(let i=0; i<count; i++) {
+                particles.push({
+                    x: x, y: y,
+                    vx: (Math.random() - 0.5) * 8,
+                    vy: (Math.random() - 0.5) * 8,
+                    life: 1.0,
+                    color: color
+                });
+            }
+        }
+
+        function updateUI() {
+            scoreEl.innerText = score;
+            levelEl.innerText = level;
+            
+            let heartsStr = '';
+            for(let i=0; i<lives; i++) heartsStr += '❤️';
+            livesEl.innerText = heartsStr;
+
+            let buffStr = '';
+            if (currentBuff === 'spread') buffStr += '<span class="buff-active" style="font-size:24px">🧈</span>';
+            if (player.shield) buffStr += '<span class="buff-active" style="font-size:24px">🥛</span>';
+            buffIconEl.innerHTML = buffStr;
+        }
+
+        function gameOver() {
+            gameRunning = false;
+            document.getElementById('final-score').innerText = score;
+            document.getElementById('final-level').innerText = level;
+            gameOverScreen.classList.remove('hidden');
+        }
+
+    </script>
+</body>
+</html>

@@ -1,0 +1,618 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Nomnoei Boss Rush: Time Attack</title>
+    <link href="https://fonts.googleapis.com/css2?family=Kanit:wght@400;900&display=swap" rel="stylesheet">
+    <style>
+        body {
+            margin: 0; padding: 0;
+            overflow: hidden;
+            background-color: #e8f5e9;
+            font-family: 'Kanit', sans-serif;
+            touch-action: none; user-select: none;
+        }
+
+        #game-container {
+            position: relative;
+            width: 100vw; height: 100vh;
+            background: radial-gradient(circle, #f1f8e9 10%, #c8e6c9 60%, #66bb6a 100%);
+            overflow: hidden;
+            transition: box-shadow 0.2s;
+        }
+
+        /* Ambient Background */
+        .bg-floater {
+            position: absolute; bottom: -50px; font-size: 40px; opacity: 0.3; pointer-events: none;
+            animation: floatUpBg linear forwards; z-index: 1; filter: blur(2px);
+        }
+        @keyframes floatUpBg {
+            0% { transform: translateY(0) rotate(0deg); opacity: 0; }
+            20% { opacity: 0.4; }
+            80% { opacity: 0.4; }
+            100% { transform: translateY(-110vh) rotate(360deg); opacity: 0; }
+        }
+
+        .overcharge-mode { box-shadow: inset 0 0 50px 20px #00e5ff !important; }
+
+        /* HUD */
+        #hud-top {
+            position: absolute; top: 10px; left: 10px; right: 10px;
+            display: flex; justify-content: space-between; align-items: flex-start;
+            z-index: 20; pointer-events: none;
+        }
+        .stat-group { display: flex; flex-direction: column; gap: 5px; }
+        .stat-box {
+            background: #2e7d32; padding: 5px 15px; border-radius: 12px;
+            color: #fff; border: 2px solid #a5d6a7;
+            text-shadow: 1px 1px 0 #1b5e20; font-size: 16px;
+            box-shadow: 0 4px 0 rgba(0,0,0,0.1);
+        }
+        .hearts { color: #ff1744; font-size: 26px; letter-spacing: 2px; text-shadow: 2px 2px 0 #fff; }
+        .damage-stat { color: #ffd700; font-weight: 900; font-size: 22px; text-shadow: 1px 1px 0 #e65100; }
+        .stage-stat { color: #b2dfdb; font-weight: 900; font-size: 22px; text-shadow: 1px 1px 0 #004d40; }
+        .overcharge-text { color: #00e5ff; font-weight: 900; animation: blink 0.2s infinite; display: none; text-shadow: 1px 1px 0 #01579b; }
+
+        /* Timer Bar (New) */
+        #timer-container {
+            position: absolute; top: 80px; left: 50%; transform: translateX(-50%);
+            width: 60%; height: 25px; background: rgba(0,0,0,0.3);
+            border-radius: 20px; border: 2px solid #fff; overflow: hidden;
+            display: none; z-index: 19;
+        }
+        #timer-bar {
+            width: 100%; height: 100%; background: linear-gradient(90deg, #ffeb3b, #ff9800);
+            transition: width 0.1s linear;
+        }
+        #timer-text {
+            position: absolute; width: 100%; text-align: center; top: 0;
+            line-height: 22px; color: #fff; font-weight: bold; font-size: 14px; text-shadow: 1px 1px 0 #000;
+        }
+
+        /* Boss HUD */
+        #boss-hud {
+            position: absolute; top: 80px; left: 50%; transform: translateX(-50%);
+            width: 80%; display: none; flex-direction: column; align-items: center;
+            z-index: 15; pointer-events: none;
+        }
+        .boss-name { color: #2e7d32; font-size: 20px; font-weight: 900; text-shadow: 1px 1px 0 #fff; margin-bottom: 5px; }
+        .hp-bar-bg { width: 100%; height: 15px; background: #fff; border: 2px solid #2e7d32; border-radius: 10px; overflow: hidden; }
+        .hp-bar-fill { height: 100%; width: 100%; background: linear-gradient(90deg, #ff5252, #d50000); transition: width 0.2s; }
+
+        /* Warning Flash */
+        #warning-flash {
+            position: absolute; top: 40%; width: 100%; text-align: center;
+            font-size: 60px; color: #d50000; font-weight: 900; display: none;
+            animation: blink 0.2s infinite; pointer-events: none; z-index: 90; text-shadow: 0 0 20px #fff;
+        }
+        @keyframes blink { 50% { opacity: 0; } }
+
+        /* Boss Container */
+        #boss-container {
+            position: absolute; bottom: 15%; left: 50%; transform: translateX(-50%);
+            width: 180px; height: 180px; display: none; z-index: 10;
+        }
+        .boss-wrapper {
+            position: relative; width: 100%; height: 100%;
+            display: flex; justify-content: center; align-items: center;
+            animation: float 2s infinite ease-in-out;
+            transition: transform 0.1s, filter 0.1s;
+        }
+        .boss-ant { font-size: 140px; line-height: 1; z-index: 1; filter: drop-shadow(0 10px 10px rgba(0,0,0,0.2)); }
+        .boss-crown { position: absolute; top: -20px; font-size: 60px; z-index: 2; filter: drop-shadow(0 0 5px gold); }
+        .boss-rage .boss-ant { filter: hue-rotate(-50deg) drop-shadow(0 0 30px red) !important; }
+        .boss-hit-effect { filter: brightness(10) sepia(0) saturate(0) !important; transform: scale(0.95); }
+        @keyframes float { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-20px); } }
+
+        /* Targets */
+        .target {
+            position: absolute; font-size: 60px;
+            transform-origin: center; cursor: pointer;
+            filter: drop-shadow(0 5px 5px rgba(0,0,0,0.2));
+            animation: popUp 0.3s cubic-bezier(0.18, 0.89, 0.32, 1.28);
+            display: flex; justify-content: center; align-items: center; z-index: 10;
+        }
+        .target:active { transform: scale(0.9); filter: brightness(1.2); }
+        @keyframes popUp { 0% { transform: scale(0); } 100% { transform: scale(1); } }
+
+        .milk-badge {
+            background: #fff; color: #2e7d32; font-size: 20px; font-weight: 900;
+            padding: 8px 15px; border-radius: 50px; border: 3px solid #2e7d32;
+            box-shadow: 0 4px 0 #1b5e20; white-space: nowrap;
+        }
+
+        /* Floating Text */
+        .float-text {
+            position: absolute; font-weight: 900; font-size: 32px;
+            pointer-events: none; animation: floatUp 0.8s forwards; 
+            text-shadow: 2px 2px 0 #fff; z-index: 50; white-space: nowrap;
+        }
+        @keyframes floatUp { 0% { transform: translateY(0) scale(1); opacity: 1; } 100% { transform: translateY(-80px) scale(1.5); opacity: 0; } }
+
+        /* Screens */
+        .screen {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(232, 245, 233, 0.95);
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+            z-index: 100; text-align: center; color: #1b5e20;
+        }
+        .logo-bounce { animation: logoBounce 2s infinite ease-in-out; }
+        @keyframes logoBounce { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.05); } }
+
+        .btn {
+            background: linear-gradient(to bottom, #66bb6a, #2e7d32);
+            color: white; border: none; padding: 15px 50px; font-size: 24px;
+            border-radius: 50px; margin-top: 20px; font-weight: bold;
+            box-shadow: 0 5px 0 #1b5e20; cursor: pointer;
+            font-family: 'Kanit', sans-serif;
+            text-shadow: 1px 1px 0 rgba(0,0,0,0.3);
+            animation: btnPulse 1.5s infinite;
+        }
+        .btn:active { transform: translateY(4px); box-shadow: none; animation: none; }
+        @keyframes btnPulse { 0% { transform: scale(1); } 50% { transform: scale(1.05); } 100% { transform: scale(1); } }
+
+        .hidden { display: none !important; }
+
+    </style>
+</head>
+<body>
+
+    <div id="game-container">
+        
+        <div id="hud-top">
+            <div class="stat-group">
+                <div class="stat-box">⚔️ พลัง: <span id="dmg-stat" class="damage-stat">10</span></div>
+                <div class="stat-box" id="overcharge-box" style="display:none; background:#00e5ff; border-color:#fff;">
+                    ⚡ <span class="overcharge-text" style="display:inline; color:#fff; text-shadow:1px 1px 0 #000;">x2 DAMAGE!</span>
+                </div>
+            </div>
+            
+            <div class="stat-group" style="align-items: flex-end;">
+                <div class="stat-box">🚩 ด่าน: <span id="stage-stat" class="stage-stat">1</span></div>
+                <div class="stat-box" style="background: #fff; border-color: #ff1744;">
+                    <div id="lives-display" class="hearts">❤️❤️❤️❤️❤️</div>
+                </div>
+            </div>
+        </div>
+
+        <div id="timer-container">
+            <div id="timer-bar"></div>
+            <div id="timer-text">🔥 รีบกำจัดมด! (20s)</div>
+        </div>
+
+        <div id="boss-hud">
+            <div class="boss-name">🐜 ราชินีมดแดง (LV.<span id="boss-lvl">1</span>)</div>
+            <div class="hp-bar-bg"><div id="boss-hp-bar" class="hp-bar-fill"></div></div>
+        </div>
+
+        <div id="warning-flash">BOSS!</div>
+
+        <div id="world">
+            <div id="boss-container">
+                <div class="boss-wrapper">
+                    <div class="boss-crown">👑</div>
+                    <div class="boss-ant">🐜</div>
+                </div>
+            </div>
+        </div>
+
+        <div id="intro-screen" class="screen">
+            <h1 class="logo-bounce" style="color:#2e7d32; font-size: 45px; margin-bottom: 10px; text-shadow: 2px 2px 0 #fff;">🐮 Nomnoei Boss Rush</h1>
+            <div style="font-size: 18px; line-height: 1.8; text-align: left; background: #fff; padding: 25px; border-radius: 20px; box-shadow: 0 5px 0 rgba(0,0,0,0.1); border: 2px solid #2e7d32; color:#1b5e20;">
+                ⏱️ <strong>จับเวลา:</strong> ต้องกำจัดมดให้ทัน ก่อนเวลาหมด!<br>
+                🐮 <strong>น้องวัว:</strong> ยิงเพื่อเพิ่มพลังโจมตีถาวร<br>
+                🐜 <strong>มดแดง:</strong> ฆ่าให้ครบเพื่อเรียกบอส<br>
+                👑 <strong>บอส:</strong> ระวังหินที่บอสปามาให้ดี!
+            </div>
+            <button class="btn" onclick="startGame()">ลุยเลย!</button>
+        </div>
+
+        <div id="lose-screen" class="screen hidden" style="background: rgba(0,0,0,0.9); color:#fff;">
+            <div style="font-size: 80px;">💀</div>
+            <h1 style="color:#ff1744;">GAME OVER</h1>
+            <h3 id="lose-reason" style="color:#ffd700; margin-top:0;">เวลาหมด!</h3>
+            <p style="font-size: 20px;">ไปถึงด่าน: <span id="final-stage" style="color:#00e676; font-weight:bold;">1</span></p>
+            <p>พลังโจมตีสุดท้าย: <span id="final-dmg" style="color:#ffd700; font-weight:bold;">10</span></p>
+            <button class="btn" onclick="location.reload()">เล่นใหม่</button>
+        </div>
+
+    </div>
+
+    <script>
+        // --- Ambient Background ---
+        function spawnFloatingDecor() {
+            const container = document.getElementById('game-container');
+            const icons = ['🐜', '🐮', '🥛', '🍞', '🧍'];
+            const el = document.createElement('div');
+            el.classList.add('bg-floater');
+            el.innerText = icons[Math.floor(Math.random() * icons.length)];
+            const left = Math.random() * 100;
+            const size = 20 + Math.random() * 60;
+            const duration = 5 + Math.random() * 10; 
+            el.style.left = left + '%';
+            el.style.fontSize = size + 'px';
+            el.style.animationDuration = duration + 's';
+            container.appendChild(el);
+            setTimeout(() => { el.remove(); }, duration * 1000);
+        }
+        setInterval(spawnFloatingDecor, 1000);
+
+        // --- Game Logic ---
+        let playerDamage = 10;
+        let playerLives = 5;
+        let stageLevel = 1;
+        
+        let isOvercharged = false;
+        let overchargeTimer = null;
+        
+        let bossMaxHP = 300;
+        let bossCurrentHP = 300;
+        
+        // Minion Wave Logic
+        let minionsToKill = 5;
+        let minionsKilled = 0;
+        let waveDuration = 20; // วินาที
+        let waveTimer = null;
+        let timeLeft = 0;
+        
+        let isBossPhase = false;
+        let gameActive = false;
+        
+        const world = document.getElementById('world');
+        const container = document.getElementById('game-container');
+        const bossContainer = document.getElementById('boss-container');
+        const bossWrapper = document.querySelector('.boss-wrapper');
+        const bossHUD = document.getElementById('boss-hud');
+        const bossHPBar = document.getElementById('boss-hp-bar');
+        
+        const dmgStatEl = document.getElementById('dmg-stat');
+        const stageStatEl = document.getElementById('stage-stat');
+        const livesEl = document.getElementById('lives-display');
+        const bossLvlEl = document.getElementById('boss-lvl');
+        const overchargeBox = document.getElementById('overcharge-box');
+        const warningFlash = document.getElementById('warning-flash');
+        
+        // Timer Elements
+        const timerContainer = document.getElementById('timer-container');
+        const timerBar = document.getElementById('timer-bar');
+        const timerText = document.getElementById('timer-text');
+
+        function startGame() {
+            document.getElementById('intro-screen').classList.add('hidden');
+            gameActive = true;
+            resetStageVars();
+            spawnMinionLoop();
+        }
+
+        function resetStageVars() {
+            minionsKilled = 0;
+            isBossPhase = false;
+            
+            // Scaling
+            bossMaxHP = 300 + (stageLevel * 250); 
+            bossCurrentHP = bossMaxHP;
+            
+            // จำนวนมดและเวลา สัมพันธ์กัน
+            minionsToKill = 5 + Math.floor(stageLevel / 2); // เพิ่มมดทีละนิด
+            // ให้เวลาเฉลี่ย 3-4 วินาทีต่อตัว
+            waveDuration = Math.max(10, minionsToKill * 3.5); 
+            
+            if (stageLevel >= 3) bossContainer.classList.add('boss-rage');
+            else bossContainer.classList.remove('boss-rage');
+            
+            updateUI();
+            
+            bossHUD.style.display = 'none';
+            bossContainer.style.display = 'none';
+            
+            startWaveTimer();
+        }
+
+        function startWaveTimer() {
+            timerContainer.style.display = 'block';
+            timeLeft = waveDuration;
+            updateTimerUI();
+            
+            if (waveTimer) clearInterval(waveTimer);
+            
+            waveTimer = setInterval(() => {
+                if (!gameActive || isBossPhase) return;
+                
+                timeLeft -= 0.1;
+                updateTimerUI();
+                
+                if (timeLeft <= 0) {
+                    clearInterval(waveTimer);
+                    gameOver("เวลาหมด!");
+                }
+            }, 100);
+        }
+
+        function updateTimerUI() {
+            let pct = (timeLeft / waveDuration) * 100;
+            timerBar.style.width = pct + '%';
+            timerText.innerText = `🔥 รีบกำจัดมด! (${Math.ceil(timeLeft)}s)`;
+            
+            if (pct < 30) {
+                timerBar.style.background = '#ff1744'; // สีแดงเตือน
+                timerText.style.color = '#ff8a80';
+            } else {
+                timerBar.style.background = 'linear-gradient(90deg, #ffeb3b, #ff9800)';
+                timerText.style.color = '#fff';
+            }
+        }
+
+        function updateUI() {
+            let currentDmg = isOvercharged ? playerDamage * 2 : playerDamage;
+            dmgStatEl.innerText = currentDmg;
+            
+            if(isOvercharged) dmgStatEl.style.color = '#fff';
+            else dmgStatEl.style.color = '#ffd700';
+
+            stageStatEl.innerText = stageLevel;
+            bossLvlEl.innerText = stageLevel;
+            
+            let hearts = "";
+            for(let i=0; i<playerLives; i++) hearts += "❤️";
+            livesEl.innerText = hearts;
+            
+            if (isBossPhase) {
+                let pct = (bossCurrentHP / bossMaxHP) * 100;
+                bossHPBar.style.width = pct + "%";
+            }
+        }
+
+        function activateOvercharge() {
+            isOvercharged = true;
+            overchargeBox.style.display = 'block';
+            container.classList.add('overcharge-mode');
+            
+            if (overchargeTimer) clearTimeout(overchargeTimer);
+            
+            overchargeTimer = setTimeout(() => {
+                isOvercharged = false;
+                overchargeBox.style.display = 'none';
+                container.classList.remove('overcharge-mode');
+                updateUI();
+            }, 5000); 
+            
+            updateUI();
+        }
+
+        function spawnMinionLoop() {
+            if (!gameActive || isBossPhase) return;
+            // มดเกิดไวขึ้น เพื่อให้ทันเวลา
+            let spawnSpeed = Math.max(300, 1000 - (stageLevel * 50));
+            setTimeout(() => {
+                if (!gameActive || isBossPhase) return;
+                createMinion();
+                spawnMinionLoop();
+            }, spawnSpeed + Math.random() * 300);
+        }
+
+        function createMinion() {
+            const el = document.createElement('div');
+            el.classList.add('target');
+            
+            let rand = Math.random();
+            let type = 'ant';
+            
+            let milkChance = 0.05; 
+            if (playerLives <= 1) milkChance = 0.25; 
+            
+            if (rand < milkChance) type = 'milk'; 
+            else if (rand < milkChance + 0.15) type = 'cow'; 
+            else if (rand < milkChance + 0.15 + 0.2) type = 'human'; 
+            
+            if (stageLevel >= 5 && type !== 'ant' && Math.random() > 0.5) type = 'ant';
+
+            if (type === 'milk') {
+                el.innerHTML = '<div class="milk-badge">นมเนย</div>';
+            } else {
+                let emoji = '🐜';
+                if (type === 'cow') emoji = '🐮';
+                if (type === 'human') emoji = '🧍';
+                el.innerText = emoji;
+            }
+            
+            let x = 10 + Math.random() * 70;
+            let y = 20 + Math.random() * 50;
+            el.style.left = x + '%';
+            el.style.top = y + '%';
+
+            el.onmousedown = (e) => {
+                e.stopPropagation();
+                
+                if (type === 'ant') {
+                    showFloatText(e.clientX, e.clientY, "HIT!", '#d84315');
+                    minionsKilled++;
+                    removeElement(el);
+                    
+                    // เพิ่มเวลาให้นิดหน่อยเพื่อรางวัล
+                    timeLeft = Math.min(waveDuration, timeLeft + 1); 
+                    
+                    if (minionsKilled >= minionsToKill) startBossPhase();
+                } 
+                else if (type === 'cow') {
+                    let buff = 5 + Math.floor(stageLevel * 2);
+                    playerDamage += buff;
+                    showFloatText(e.clientX, e.clientY, `ATK +${buff}`, '#ffd700');
+                    removeElement(el);
+                    updateUI();
+                } 
+                else if (type === 'milk') {
+                    if (playerLives < 5) {
+                        playerLives++;
+                        showFloatText(e.clientX, e.clientY, "+1 ❤️", '#00e676');
+                    } else {
+                        activateOvercharge();
+                        showFloatText(e.clientX, e.clientY, "⚡ x2 DMG!", '#00e5ff');
+                    }
+                    removeElement(el);
+                    updateUI();
+                }
+                else if (type === 'human') {
+                    playerLives--;
+                    showFloatText(e.clientX, e.clientY, "-1 ❤️", '#d50000');
+                    removeElement(el);
+                    updateUI();
+                    if (playerLives <= 0) gameOver("โดนลูกค้า!");
+                }
+            };
+
+            setTimeout(() => {
+                if (el.parentNode) {
+                    el.style.transform = 'scale(0)';
+                    setTimeout(() => el.remove(), 200);
+                }
+            }, 1800);
+
+            world.appendChild(el);
+        }
+
+        function removeElement(el) {
+            el.style.pointerEvents = 'none';
+            el.style.transform = 'scale(1.5)';
+            el.style.opacity = '0';
+            setTimeout(() => el.remove(), 200);
+        }
+
+        function startBossPhase() {
+            isBossPhase = true;
+            clearInterval(waveTimer); // หยุดเวลา
+            timerContainer.style.display = 'none'; // ซ่อนหลอดเวลา
+            
+            document.querySelectorAll('.target').forEach(e => e.remove());
+            
+            warningFlash.style.display = 'block';
+            setTimeout(() => warningFlash.style.display = 'none', 2000);
+
+            setTimeout(() => {
+                bossHUD.style.display = 'flex';
+                bossContainer.style.display = 'block';
+                updateUI();
+                bossAttackLoop();
+            }, 2000);
+        }
+
+        bossWrapper.onmousedown = (e) => {
+            if (!gameActive || !isBossPhase) return;
+            
+            let actualDmg = isOvercharged ? playerDamage * 2 : playerDamage;
+            bossCurrentHP -= actualDmg;
+            
+            bossWrapper.classList.remove('boss-hit-effect');
+            void bossWrapper.offsetWidth; 
+            bossWrapper.classList.add('boss-hit-effect');
+            
+            setTimeout(() => { bossWrapper.classList.remove('boss-hit-effect'); }, 100);
+            
+            let color = isOvercharged ? '#00e5ff' : '#fff';
+            showFloatText(e.clientX, e.clientY, `-${actualDmg}`, color);
+            
+            updateUI();
+
+            if (bossCurrentHP <= 0) stageClear();
+        };
+
+        function bossAttackLoop() {
+            if (!gameActive || !isBossPhase) return;
+
+            let attackSpeed = Math.max(600, 2000 - (stageLevel * 150)); 
+            
+            setTimeout(() => {
+                if(isBossPhase) {
+                    if (stageLevel >= 3 && Math.random() > 0.5) {
+                        throwProjectile();
+                        setTimeout(throwProjectile, 300);
+                    } else {
+                        throwProjectile();
+                    }
+                }
+                if(isBossPhase) bossAttackLoop();
+            }, attackSpeed);
+        }
+
+        function throwProjectile() {
+            const proj = document.createElement('div');
+            proj.innerText = '🪨';
+            proj.classList.add('target');
+            proj.style.fontSize = '80px';
+            proj.style.zIndex = '50';
+            
+            let rect = bossContainer.getBoundingClientRect();
+            let side = Math.random() > 0.5 ? 1 : -1;
+            let startX = rect.left + (rect.width/2) + (side * 120); 
+            let startY = rect.top + 20;
+
+            proj.style.left = startX + 'px';
+            proj.style.top = startY + 'px';
+            
+            proj.onmousedown = (e) => {
+                e.stopPropagation();
+                showFloatText(e.clientX, e.clientY, "BLOCK!", '#00e676');
+                proj.remove();
+            };
+            
+            world.appendChild(proj);
+
+            let speed = Math.max(0.4, 1.5 - (stageLevel * 0.12));
+            proj.style.transition = `top ${speed}s linear, left ${speed}s linear, transform ${speed}s linear`;
+            
+            setTimeout(() => {
+                proj.style.top = '100%';
+                let centerOffset = (window.innerWidth/2) - startX;
+                proj.style.left = (startX + centerOffset/2) + 'px'; 
+                proj.style.transform = 'scale(2) rotate(360deg)';
+            }, 50);
+
+            setTimeout(() => {
+                if (proj.parentNode) {
+                    playerLives--;
+                    showFloatText(window.innerWidth/2, window.innerHeight/2, "-1 ❤️", '#d50000');
+                    document.body.style.transform = 'translate(5px, 5px)';
+                    setTimeout(() => document.body.style.transform = 'none', 100);
+                    proj.remove();
+                    updateUI();
+                    if (playerLives <= 0) gameOver("โดนหินทับ!");
+                }
+            }, speed * 1000);
+        }
+
+        function stageClear() {
+            isBossPhase = false;
+            if (playerLives < 5) playerLives++; 
+            
+            showFloatText(window.innerWidth/2, window.innerHeight/2 - 100, "STAGE CLEAR!", '#00e676');
+            stageLevel++;
+            
+            setTimeout(() => {
+                resetStageVars();
+                spawnMinionLoop();
+            }, 2000);
+        }
+
+        function showFloatText(x, y, text, color) {
+            const el = document.createElement('div');
+            el.innerText = text;
+            el.classList.add('float-text');
+            el.style.left = x + 'px';
+            el.style.top = y + 'px';
+            el.style.color = color;
+            document.body.appendChild(el);
+            setTimeout(() => el.remove(), 800);
+        }
+
+        function gameOver(reason) {
+            gameActive = false;
+            if(waveTimer) clearInterval(waveTimer);
+            document.getElementById('lose-reason').innerText = reason || "ภารกิจล้มเหลว";
+            document.getElementById('final-stage').innerText = stageLevel;
+            document.getElementById('final-dmg').innerText = playerDamage;
+            document.getElementById('lose-screen').classList.remove('hidden');
+        }
+
+    </script>
+</body>
+</html>
